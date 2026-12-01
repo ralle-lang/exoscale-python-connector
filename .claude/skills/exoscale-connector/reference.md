@@ -4835,7 +4835,7 @@ checksum.
 | `created_at` | str | |
 | `maintainer` | str | read-only |
 | `application_consistent_snapshot_enabled` | bool | QEMU guest agent present |
-| `zones` | list[str] | zones the template is available in |
+| `zones` | list[str] | deprecated: dropped from the spec (2026-11) and empty on live reads |
 
 #### CLI
 
@@ -5005,10 +5005,13 @@ vpc.delete(vpc_id)
 - **`list_routes(vpc_id)` returns only the system routes**, not the routes
   added with `create_route`. Use `list_subnet_routes(vpc_id, subnet_id)` to see
   a subnet's own routes (it returns the system route too).
-- **Subnet create accepts `addressfamily: "inet4"` only.** `dual` is rejected
-  with a 400. The response schema still lists it, so a read may report `dual`.
+- **Subnet create accepts `addressfamily: "inet4"` only.** `dual` was rejected
+  with a 400 when last verified (2026-11-02). Since 2026-11 the spec lists
+  `dual` and `inet6` on create, plus `ipv6-block`. That has not been verified
+  live, so treat IPv6 subnets as unsupported until it has.
   Create also requires `name` and `address-space` (`private`); set the CIDR with
-  `ipv4-block`.
+  `ipv4-block`. The block cannot be changed afterwards: the spec dropped
+  `ipv4-block` from subnet update in 2026-11.
 - **Instance membership lives on the subnet.** Join with
   `attach_subnet(vpc_id, subnet_id, instance_id)` (wraps
   `PUT vpc/{vpc}/subnet/{subnet}/attach` with `{"instance": {"id": ...}}`), not
@@ -5030,9 +5033,11 @@ vpc.delete(vpc_id)
     yield a settled `success` operation.
   - Nothing synchronous is polled.
 - **`dhcp-options` is returned but untyped.** The VPC response carries
-  `dhcp-options` (`dns-servers`, `ntp-servers`, `domain-search` lists). It is
-  not in the spec, no request can set it, and a fresh VPC returns only empty
-  lists, so the element types are unverified and it stays untyped (`vpc.model_extra["dhcp-options"]`).
+  `dhcp-options` (`dns-servers`, `ntp-servers`, `domain-search` lists). A
+  fresh VPC returns only empty lists, so the element types are unverified and
+  it stays untyped (`vpc.model_extra["dhcp-options"]`). Since 2026-11 the spec
+  defines it and accepts it on VPC create and update; you can pass it in the
+  payload, but that is not live-verified yet.
 
 #### End-to-end example
 
