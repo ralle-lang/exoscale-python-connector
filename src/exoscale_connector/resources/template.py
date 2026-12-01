@@ -43,7 +43,8 @@ class Template(ExoscaleModel):
     maintainer: str | None = None
     # Template ships the QEMU guest agent, so snapshots can be app-consistent.
     application_consistent_snapshot_enabled: bool | None = None
-    # Zones the template is available in.
+    # Dropped from the served spec in 2026-11 and empty on live reads; kept for
+    # compatibility only. Do not rely on it.
     zones: list[str] | None = None
 
 

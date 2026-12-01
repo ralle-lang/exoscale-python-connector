@@ -205,6 +205,12 @@ gets implemented together.
 | → #136 (0.8.0) — **DBaaS Kafka sub-resources** — `topic/acl-config[/{acl-id}]`, `schema-registry/acl-config[/{acl-id}]`, `connect/password/reveal`. Kafka-only; verify the engine is enabled on the test tenant **before** committing to this row (D4 — ClickHouse was retired for exactly this reason) | coverage audit 2026-08-31 | ~3–4h |
 | → #136 (0.8.0) — **DBaaS migration family** — `/dbaas-{pg,mysql,valkey}/{}/migration/stop`, `GET /dbaas-migration-status/{name}`, `GET /dbaas-task-migration-check/{service}`, `GET /dbaas-task/{service}/{id}`. Coherent as one unit; `dbaas-task` is the generic async-task read the others report through | coverage audit 2026-08-31 | ~2–3h |
 | Deferred (D4) — **DBaaS external endpoints + integrations** — ~15 paths: `/dbaas-external-endpoint-{datadog,prometheus,rsyslog,elasticsearch,opensearch}`, `/dbaas-external-endpoint/{}/attach\|detach`, `/dbaas-external-endpoint-types`, `/dbaas-external-endpoints`, `/dbaas-integration[-types,-settings]`, `/dbaas-external-integration*`. Log/metric shipping to third-party observability. Largest single item here and the least core to provisioning — deferred past 0.7.0 (D4 tenant-enablement probe first). Needs a scope call under D4: several endpoint types may not be enabled on a default tenant | coverage audit 2026-08-31 | ~8–12h |
+| **VPC on compute, pools, nodepools and NLB (the Private Network migration path)** — `vpc` on `POST /instance`, `POST`/`PUT /instance-pool` (plus the `vpc` reset field), and SKS nodepool create/update; NLB services can now target a `label-selector` instead of an instance pool (`instance-pool` is no longer required). Also `ip-forwarding` on instance, pool and nodepool. All are already sendable through the forwarded payloads; this row makes them first-class, types the `vpc` response fields on `Instance` / `InstancePool` / `SksNodepool`, and live-verifies them. Highest priority: Private Networks are decommissioned on 2027-05-03. Affects `instance.py`, `instance_pool.py`, `sks.py`, `load_balancer.py`, their asset pages and `private-network.md` | drift #150 | ~4–6h (live verify) |
+| **VPC IPv6 / dual-stack and DHCP options** — `ipv6-block` on subnet create, `addressfamily` `dual`/`inet6`, `ipv6` on `attach`, `ipv6` + `name` on the subnet `instances` entries, typed `dhcp-options` (now in the spec, settable on VPC create/update), NLB `addressfamily`. Verify live first: `dual` was rejected with a 400 on 2026-11-02 (see the VPC gotchas) | drift #150 | ~3–4h (live verify) |
+| **KMS signing and explicit algorithms** — `POST /kms-key/{id}/sign`, `.../verify`, `GET .../get-public-key`, `POST .../update-description`; `encryption-algorithm` on encrypt/decrypt and both sides of re-encrypt (now required in their responses); `usage: sign-verify` and `key-spec` on create. A KMS live run leaves one key pending deletion for 7 days | drift #150 | ~3–4h |
+| **Small reads and updates** — `PUT /security-group/{id}` (update), `GET /iam-system-role`, `GET /sks-template/{kube-version}` plus the nodepool `template` request field and `template-selection` response field, and `POST /dbaas-mysql/{}/upgrade-check` (fold into the pg upgrade-check method from #136) | drift #150 | ~3h |
+| **SKS tuning knobs** — cluster `allowed-networks` and `karpenter-feature-gates`; nodepool `cpu-manager`, `kube-reserved`, `system-reserved`, `kubelet-max-pods`, `nvidia-dra-driver`, `version`; kubeconfig `name`. Sendable today via payloads; type the response fields and document them | drift #150 | ~2–3h |
+| **Typed-field curation** — remaining unmodelled response fields from `python scripts/model_schema_drift.py --summary .github/upstream/openapi-v2.json`, e.g. `BlockVolume.encrypted`, `ElasticIP.cidr`, `DnsRecord.system-record`, `IAMRole.max-session-ttl`, `SecurityGroupRule.icmp`, the DBaaS task version fields, DBaaS `ip-filter` (now nullable). Curate, do not model wholesale. Also decide whether to remove the deprecated `Template.zones` in the next minor release | drift #150 | ~2h |
 
 _Running total: ~3 days (~25h) — past the ~8–16h graduation window.
 **Graduated into milestone 0.6.0 as two issues:** KMS as its own issue (large,
@@ -280,6 +286,25 @@ out-of-scope list). Worth repeating periodically rather than never — it is
 offline work against `.github/upstream/openapi-v2.json`, needs no network, and
 `scripts/model_schema_drift.py --summary` already covers the field-level half._
 
+_**Drift #150 (2026-12-01): the watch had been reading a frozen spec.** An
+SDK-release issue showed that the official SDK generates from the spec the API
+serves (`https://api-ch-gva-2.exoscale.com/v2/openapi.json`), while the watch
+diffed the docs-site copy, which had not changed since the 2026-08-13 snapshot.
+Three months of upstream changes had gone unreported. The watch now reads the
+served spec, and the snapshot advanced to it (374 → 387 operations). Breaking
+for the connector: only `Template.zones`, which the spec dropped (kept as
+deprecated, allowlisted). The VPC deletes moving to `204` match what we already
+handled live; `KmsKey.key-spec` and `Vpc.default` are now in the spec, so their
+allowlist entries were removed. The enum widenings do not break anything,
+because no model pins a `Literal` (instance `rebooting`/`resetting`, SG
+`protocol: all`, pool `error`, KMS `source`/`usage`), and neither does NLB
+`ip` moving from format `ipv4` to `ip`. The Thanos settings keys were renamed
+(`retention.days` → `retention-days`, and so on), but settings are passed
+through, so nothing in the code changes. New additive rows: the six marked
+drift #150 above, about 17–24h together. That is past the ~8–16h graduation
+window, so the batch is ready to become a milestone when there is time to work
+on it._
+
 _**Unchanged by drift #71** (2026-08-13): every change in that run landed on
 ClickHouse or `/ai/*`, both already out of scope, so nothing was harvested — see
 the out-of-scope list._
@@ -320,7 +345,8 @@ should **not** keep re-adding them to the backlog:
   (`/sos-buckets-usage` was ruled out here on 2026-08-31 during the coverage
   audit: it is per-bucket usage accounting, the same family and the same verdict
   as the rest of this row. Reverse it if usage reporting ever becomes in scope —
-  it is one read endpoint.) (`#57` added
+  it is one read endpoint.) (`GET /focus-report/{period}`, a `[BETA]` FOCUS-format
+  billing export added in drift #150, belongs to the same family and gets the same verdict.) (`#57` added
   `POST /environmental-impact/estimate` and `GET /environmental-impact/report`
   alongside the older `/env-impact/{period}`; same family, same verdict.)
 - **`/console`** — instance web-console access; interactive, not automation.
@@ -352,9 +378,15 @@ should **not** keep re-adding them to the backlog:
   The #71 response-side enum addition is the only warning-level change oasdiff
   has raised here so far; it is harmless because `/ai/*` is unmodelled, and the
   D3 `Literal`-pin edge case does not apply to any current model.
+  Drift #150 moved it again: `DELETE`/`PATCH /ai/api-key/{id}`, `.../reveal`,
+  `.../rotate` and `GET /ai/deployment/{id}/api-key` were removed, and
+  `POST /ai/api-key/{id}/revoke` and `PUT /ai/api-key/{id}` were added.
 - **`[BETA]` operations** — not shipped without the maintainer's explicit OK
   (e.g. `POST /iam-role/{id}/assume`, dropped from 0.7.2). The VPC API is the
-  sole already-shipped exception. Record a dropped op in `KNOWN_UNCALLED`
+  sole already-shipped exception. Drift #150 added the `/key-store` family (create, list,
+  get, update, connect, disconnect, delete) for external key stores, together
+  with `xks` and `source: external-key-store` on KMS keys. It is all `[BETA]`
+  and waits for the maintainer's call. Record a dropped op in `KNOWN_UNCALLED`
   (`scripts/request_field_audit.py`) with the reason, so the request audit stays
   clean.
 

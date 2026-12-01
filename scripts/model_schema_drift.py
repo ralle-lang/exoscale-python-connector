@@ -134,14 +134,12 @@ ALLOWED_DIVERGENCES: dict[str, dict[str, str]] = {
     "InstancePool": {
         "created-at": "live response field absent from the spec instance-pool schema",
     },
-    "KmsKey": {
-        "key-spec": "live response field (verified 2026-11-02); absent from get-kms-key-response",
-    },
     "SSHKey": {
         "public-key": "create-request field; the spec ssh-key response schema omits it",
     },
-    "Vpc": {
-        "default": "live response boolean (verified 2026-11-02); absent from the spec vpc schema",
+    "Template": {
+        "zones": "dropped from the served spec in 2026-11; live reads already returned it "
+        "empty (2026-11-09). Kept so the public model does not break in a patch",
     },
 }
 

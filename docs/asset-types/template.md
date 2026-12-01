@@ -22,7 +22,7 @@ checksum.
 | `created_at` | str | |
 | `maintainer` | str | read-only |
 | `application_consistent_snapshot_enabled` | bool | QEMU guest agent present |
-| `zones` | list[str] | zones the template is available in |
+| `zones` | list[str] | deprecated: dropped from the spec (2026-11) and empty on live reads |
 
 ## CLI
 
