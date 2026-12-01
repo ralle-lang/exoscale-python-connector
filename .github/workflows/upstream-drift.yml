@@ -38,7 +38,10 @@ jobs:
       - name: Fetch and normalize the current APIv2 spec
         run: |
           mkdir -p .drift
-          curl -fsSL --retry 3 https://openapi-v2.exoscale.com/source.json -o .drift/spec-raw.json
+          # The spec the API serves itself. The docs-site copy
+          # (openapi-v2.exoscale.com/source.json) froze in 2026-08 while the
+          # API kept changing; the official SDK also generates from this URL.
+          curl -fsSL --retry 3 https://api-ch-gva-2.exoscale.com/v2/openapi.json -o .drift/spec-raw.json
           jq -S . .drift/spec-raw.json > .drift/spec.json
 
       - name: Detect spec drift
