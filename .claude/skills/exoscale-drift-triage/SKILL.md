@@ -73,8 +73,11 @@ for the ground-truth checks (step 3).
    out of the worktree, since `.drift/` is not git-ignored:
    ```
    SPEC="$(mktemp -d)/spec.json"
-   curl -fsSL --retry 3 https://openapi-v2.exoscale.com/source.json | jq -S . > "$SPEC"
+   curl -fsSL --retry 3 https://api-ch-gva-2.exoscale.com/v2/openapi.json | jq -S . > "$SPEC"
    ```
+   Use the API-served spec, never the docs-site `openapi-v2.exoscale.com/source.json`:
+   that copy froze in 2026-08 while the API kept changing, so the watch reported
+   "unchanged" for three months (found via SDK drift #150).
    - `python scripts/model_schema_drift.py --summary "$SPEC"` — any
      renamed/removed/retyped or newly-required field is breaking model drift
      (it turns `test_model_schema_drift.py` red once the snapshot advances);

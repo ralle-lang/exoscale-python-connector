@@ -133,8 +133,12 @@ for human+agent review, and with the repo's stance that the spec is the
 starting point, not the truth).
 
 **Watch targets** (different granularity each):
-- **APIv2 OpenAPI spec** (`https://openapi-v2.exoscale.com/source.json`) —
-  the real drift source for models, paths, and wrapper keys. Diffed in detail.
+- **APIv2 OpenAPI spec** (`https://api-ch-gva-2.exoscale.com/v2/openapi.json`,
+  the spec the API serves itself) — the real drift source for models, paths,
+  and wrapper keys. Diffed in detail. Until 2026-12-01 the watch read the
+  docs-site copy (`https://openapi-v2.exoscale.com/source.json`), which froze
+  after the 2026-08-13 snapshot while the API kept moving; SDK drift #150
+  exposed it, because the official SDK generates from the served URL.
 - **`exoscale` SDK version on PyPI** — release-level only; a new release is the
   cue to re-check that the README's "relationship to the official SDK"
   paragraph still holds.

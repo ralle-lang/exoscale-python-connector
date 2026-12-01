@@ -223,7 +223,9 @@ wrong HTTP methods, unit mismatches, terminal state names, short/long type
 aliasing, list-only endpoints, …). To avoid re-discovering them the slow way:
 
 1. **Consult** the OpenAPI reference as the starting point:
-   <https://openapi-v2.exoscale.com/>.
+   <https://openapi-v2.exoscale.com/>. That site can lag the API; the spec the
+   API serves itself (<https://api-ch-gva-2.exoscale.com/v2/openapi.json>) is
+   what the drift watch diffs and what `.github/upstream/openapi-v2.json` holds.
 2. **Verify against the live API**, not just the spec — where they disagree the
    live API wins. The gotchas recorded on each asset-type page and in the
    [live test results](live-test-results.md) capture the divergences found so far.
