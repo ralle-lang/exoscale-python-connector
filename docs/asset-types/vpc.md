@@ -131,7 +131,8 @@ vpc.delete(vpc_id)
 - **Compute can join a VPC at create.** Instances, instance pools and SKS
   nodepools take `vpc={"id": vpc_id, "subnets": [{"id": subnet_id}]}`
   (`VpcAttachment`); on an instance, a subnet entry's `ipv4` pins the address.
-  This is the migration path off [private networks](private-network.md). The
+  This is the migration path off [private networks](private-network.md); see
+  the [migration guide](../private-network-migration.md). The
   create-time form is not live-verified yet; `attach_subnet` is.
 - **Instance membership lives on the subnet.** Join with
   `attach_subnet(vpc_id, subnet_id, instance_id)` (wraps
