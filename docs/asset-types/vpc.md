@@ -128,6 +128,11 @@ vpc.delete(vpc_id)
   Create also requires `name` and `address-space` (`private`); set the CIDR with
   `ipv4-block`. The block cannot be changed afterwards: the spec dropped
   `ipv4-block` from subnet update in 2026-11.
+- **Compute can join a VPC at create.** Instances, instance pools and SKS
+  nodepools take `vpc={"id": vpc_id, "subnets": [{"id": subnet_id}]}`
+  (`VpcAttachment`); on an instance, a subnet entry's `ipv4` pins the address.
+  This is the migration path off [private networks](private-network.md). The
+  create-time form is not live-verified yet; `attach_subnet` is.
 - **Instance membership lives on the subnet.** Join with
   `attach_subnet(vpc_id, subnet_id, instance_id)` (wraps
   `PUT vpc/{vpc}/subnet/{subnet}/attach` with `{"instance": {"id": ...}}`), not

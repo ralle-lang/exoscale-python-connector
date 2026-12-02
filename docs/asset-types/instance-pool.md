@@ -32,6 +32,8 @@ class InstancePool(ExoscaleModel):
     ssh_keys: Optional[List[SshKeyReference]]   # every key; ssh_key is the shorthand
     user_data: Optional[str]                    # cloud-init for new members, base64
     min_available: Optional[int]                # floor kept during rolling operations
+    vpc: Optional[VpcAttachment]                # see instance.md; create/update, reset_field("vpc")
+    ip_forwarding: Optional[bool]
 ```
 
 ## CLI

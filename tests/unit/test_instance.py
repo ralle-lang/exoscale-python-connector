@@ -7,7 +7,8 @@ import json
 import pytest
 import responses
 
-from exoscale_connector.resources.instance import InstanceClient
+from exoscale_connector.resources.instance import Instance, InstanceClient
+from exoscale_connector.resources.vpc import VpcAttachment, VpcAttachmentSubnet
 
 
 @responses.activate
@@ -173,7 +174,6 @@ def test_get_parses_deploy_target_reference(client, base_url) -> None:
 
 
 def test_instance_parses_attachment_and_security_fields() -> None:
-    from exoscale_connector.resources.instance import Instance
 
     inst = Instance.model_validate(
         {
@@ -199,7 +199,6 @@ def test_instance_parses_attachment_and_security_fields() -> None:
 
 
 def test_instance_without_new_fields_serialises_without_them() -> None:
-    from exoscale_connector.resources.instance import Instance
 
     payload = Instance(name="web").to_api_payload()
     assert "elastic-ips" not in payload and "ssh-keys" not in payload
@@ -235,3 +234,42 @@ def test_instance_actions(client, base_url, call, verb, action, body) -> None:
 def test_reveal_password(client, base_url) -> None:
     responses.add(responses.GET, f"{base_url}/instance/i-1:password", json={"password": "pw"})
     assert InstanceClient(client).reveal_password("i-1") == "pw"
+
+
+@responses.activate
+def test_create_in_vpc_sends_typed_attachment(client, base_url) -> None:
+    responses.add(
+        responses.POST,
+        f"{base_url}/instance",
+        json={"id": "op1", "state": "success", "reference": {"id": "i-vpc"}},
+        status=200,
+    )
+    responses.add(
+        responses.GET,
+        f"{base_url}/instance/i-vpc",
+        json={
+            "id": "i-vpc",
+            "ip-forwarding": True,
+            "vpc": {
+                "id": "vpc-1",
+                "name": "main",
+                "subnets": [{"id": "sn-1", "name": "app", "ipv4": "10.0.0.10"}],
+            },
+        },
+        status=200,
+    )
+    created = InstanceClient(client).create(
+        Instance(
+            name="web",
+            vpc=VpcAttachment(
+                id="vpc-1", subnets=[VpcAttachmentSubnet(id="sn-1", ipv4="10.0.0.10")]
+            ),
+            ip_forwarding=True,
+        )
+    )
+    sent = json.loads(responses.calls[0].request.body)
+    assert sent["vpc"] == {"id": "vpc-1", "subnets": [{"id": "sn-1", "ipv4": "10.0.0.10"}]}
+    assert sent["ip-forwarding"] is True
+    assert created.vpc is not None and created.vpc.name == "main"
+    assert created.vpc.subnets is not None and created.vpc.subnets[0].ipv4 == "10.0.0.10"
+    assert created.ip_forwarding is True

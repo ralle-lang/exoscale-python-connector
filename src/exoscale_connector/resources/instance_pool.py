@@ -11,6 +11,7 @@ from ..models import ExoscaleModel, Operation, Reference, to_api_payload
 from ._base import ResourceClient
 from ._reset_field import ResetFieldMixin
 from .instance import SshKeyReference
+from .vpc import VpcAttachment
 
 
 class InstancePool(ExoscaleModel):
@@ -42,6 +43,10 @@ class InstancePool(ExoscaleModel):
     user_data: str | None = None
     # Floor of running members kept during rolling operations.
     min_available: int | None = None
+    # VPC placement for the members; settable on create and update, and
+    # clearable with reset_field(pool_id, "vpc").
+    vpc: VpcAttachment | None = None
+    ip_forwarding: bool | None = None
 
 
 class InstancePoolClient(ResetFieldMixin, ResourceClient[InstancePool]):

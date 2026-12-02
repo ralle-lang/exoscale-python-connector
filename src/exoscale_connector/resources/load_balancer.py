@@ -37,6 +37,12 @@ class LoadBalancerServerStatus(ExoscaleModel):
     status: str | None = None  # "success" | "failure"
 
 
+class LoadBalancerServiceLabelSelector(ExoscaleModel):
+    """Backends by label: every instance carrying all of ``labels`` is a target."""
+
+    labels: dict[str, str] | None = None
+
+
 class LoadBalancerService(ExoscaleModel):
     """A listener/backend service belonging to a Load Balancer.
 
@@ -55,8 +61,10 @@ class LoadBalancerService(ExoscaleModel):
     target_port: int | None = None
     # "source-hash" | "round-robin"
     strategy: str | None = None
-    # The backend pool the service forwards to.
+    # The backends: either an instance pool or a label selector, so plain
+    # instances (for example VPC-attached ones) can sit behind the NLB.
     instance_pool: Reference | None = None
+    label_selector: LoadBalancerServiceLabelSelector | None = None
     healthcheck: LoadBalancerServiceHealthcheck | None = None
     # Read-only: the latest probe result per backend.
     healthcheck_status: list[LoadBalancerServerStatus] | None = None
