@@ -130,6 +130,9 @@ vendored by copying one folder.
 - **[Asset type reference](docs/asset-types/README.md)** — one page per asset
   type with model schema, CLI subcommands, library snippets, gotchas, and a
   runnable end-to-end example backed by a passing live test.
+- **[Private Network → VPC migration](docs/private-network-migration.md)** —
+  who is affected by the Private Network end of life, the differences, and a
+  per-scenario migration procedure using the connector.
 - **[IAM policy cookbook](docs/iam-policy-cookbook.md)** — helper constructors
   and copy-paste recipes for IAM role policies (the one area with real depth).
 - **[AI reference bundle](docs/llms.txt)** — one self-contained, generated

@@ -4,10 +4,13 @@ An L2/L3 private network attached to a zone. Two flavours: **unmanaged**
 (simple shared L2, no IP allocation) or **managed** (DHCP with API-allocated
 IPs from `start-ip`/`end-ip`).
 
-> **Being retired.** Exoscale decommissions private networks on 2027-05-03,
-> and new ones can no longer be created. Use a [VPC](vpc.md) for new work.
-> Instances, instance pools and SKS nodepools take a `vpc` block at create
-> (see [instance](instance.md)), and NLB services can select backends by label.
+> **Being retired.** Private networks are no longer available for new
+> workloads (since 2026-10-28). Existing ones stop at end of life, 180 days
+> after Exoscale's notice email to each organization (early May 2027 for the
+> first notices). Networks linked to Private Connect are exempt. Use a
+> [VPC](vpc.md) instead. The
+> [migration guide](../private-network-migration.md) covers who is affected
+> and how to move each kind of workload.
 
 ## Model
 
