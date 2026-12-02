@@ -2,12 +2,15 @@
 
 from __future__ import annotations
 
+import json
+
 import responses
 
 from exoscale_connector.resources.load_balancer import (
     LoadBalancer,
     LoadBalancerClient,
     LoadBalancerService,
+    LoadBalancerServiceLabelSelector,
 )
 
 
@@ -203,3 +206,34 @@ def test_service_model_serialises_the_wire_shape() -> None:
     assert payload["instance-pool"] == {"id": "p-1"}
     assert payload["healthcheck"] == {"mode": "tcp", "port": 8080, "interval": 10}
     assert not any(k.startswith("healthcheck-") for k in payload)
+
+
+@responses.activate
+def test_add_service_with_label_selector_omits_instance_pool(client, base_url) -> None:
+    responses.add(
+        responses.POST,
+        f"{base_url}/load-balancer/lb1/service",
+        json={"id": "op4", "state": "success"},
+        status=200,
+    )
+    svc = LoadBalancerService(
+        name="web",
+        protocol="tcp",
+        port=80,
+        target_port=8080,
+        strategy="round-robin",
+        label_selector=LoadBalancerServiceLabelSelector(labels={"role": "web"}),
+    )
+    LoadBalancerClient(client).add_service("lb1", svc)
+    sent = json.loads(responses.calls[0].request.body)
+    assert sent["label-selector"] == {"labels": {"role": "web"}}
+    assert "instance-pool" not in sent
+
+
+def test_service_parses_label_selector() -> None:
+    svc = LoadBalancerService.model_validate(
+        {"id": "s1", "label-selector": {"labels": {"role": "web"}}}
+    )
+    assert svc.label_selector is not None
+    assert svc.label_selector.labels == {"role": "web"}
+    assert svc.instance_pool is None

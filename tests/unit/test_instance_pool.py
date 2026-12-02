@@ -6,7 +6,8 @@ import json
 
 import responses
 
-from exoscale_connector.resources.instance_pool import InstancePoolClient
+from exoscale_connector.resources.instance_pool import InstancePool, InstancePoolClient
+from exoscale_connector.resources.vpc import VpcAttachment, VpcAttachmentSubnet
 
 
 @responses.activate
@@ -131,7 +132,6 @@ def test_scale_awaits_pending_operation(client, base_url) -> None:
 
 
 def test_instance_pool_parses_keys_eips_and_min_available() -> None:
-    from exoscale_connector.resources.instance_pool import InstancePool
 
     pool = InstancePool.model_validate(
         {
@@ -157,3 +157,31 @@ def test_evict_sends_instance_ids(client, base_url) -> None:
     )
     InstancePoolClient(client).evict("p-1", ["i-1", "i-2"])
     assert json.loads(responses.calls[0].request.body) == {"instances": ["i-1", "i-2"]}
+
+
+@responses.activate
+def test_create_in_vpc_sends_typed_attachment(client, base_url) -> None:
+    responses.add(
+        responses.POST,
+        f"{base_url}/instance-pool",
+        json={"id": "op1", "state": "success", "reference": {"id": "pool-vpc"}},
+        status=200,
+    )
+    responses.add(
+        responses.GET,
+        f"{base_url}/instance-pool/pool-vpc",
+        json={"id": "pool-vpc", "vpc": {"id": "vpc-1", "subnets": [{"id": "sn-1"}]}},
+        status=200,
+    )
+    pool = InstancePoolClient(client).create(
+        InstancePool(
+            name="pool",
+            size=2,
+            vpc=VpcAttachment(id="vpc-1", subnets=[VpcAttachmentSubnet(id="sn-1")]),
+        )
+    )
+    sent = json.loads(responses.calls[0].request.body)
+    assert sent["vpc"] == {"id": "vpc-1", "subnets": [{"id": "sn-1"}]}
+    # Pool defaults (empty lists) must not leak a private-networks key next to vpc.
+    assert "ip-forwarding" not in sent
+    assert pool.vpc is not None and pool.vpc.id == "vpc-1"

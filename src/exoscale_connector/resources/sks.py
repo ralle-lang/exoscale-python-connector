@@ -21,6 +21,7 @@ from pydantic import Field, SerializerFunctionWrapHandler, model_serializer
 from ..errors import NotFoundError
 from ..models import ExoscaleModel, Operation, Reference, to_api_payload
 from ._base import ResourceClient
+from .vpc import VpcAttachment
 
 
 class SksDeprecatedResource(ExoscaleModel):
@@ -101,6 +102,10 @@ class SksNodepool(ExoscaleModel):
     kubelet_image_gc: SksKubeletImageGc | None = None
     # Nodepool addons, e.g. ["storage-lvm"] (values listed on the sks page).
     addons: list[str] | None = None
+    # VPC placement for the nodes (at least one subnet). ip_forwarding only
+    # applies to nodes created after it is set.
+    vpc: VpcAttachment | None = None
+    ip_forwarding: bool | None = None
 
 
 class SksCluster(ExoscaleModel):

@@ -37,6 +37,32 @@ class VpcRoute(ExoscaleModel):
     kind: str | None = None
 
 
+class VpcAttachmentSubnet(ExoscaleModel):
+    """A subnet a compute resource is attached to, as listed under its ``vpc``.
+
+    On a request only ``id`` is needed; on instance create ``ipv4`` pins the
+    address. The response may also carry the subnet ``name`` and the leased
+    ``ipv4`` / ``ipv6``.
+    """
+
+    id: str | None = None
+    name: str | None = None
+    ipv4: str | None = None
+    ipv6: str | None = None
+
+
+class VpcAttachment(ExoscaleModel):
+    """The ``vpc`` block of an instance, instance pool or SKS nodepool.
+
+    Send ``{"id": vpc_id, "subnets": [{"id": subnet_id}]}`` on create to place
+    the resource in a VPC instead of a private network.
+    """
+
+    id: str | None = None
+    name: str | None = None
+    subnets: list[VpcAttachmentSubnet] | None = None
+
+
 class VpcSubnetInstance(ExoscaleModel):
     """An instance attached to a subnet and the address it was given."""
 

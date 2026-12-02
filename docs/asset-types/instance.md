@@ -15,6 +15,19 @@ class InstancePrivateNetwork(ExoscaleModel):
     mac_address: Optional[str]
 
 
+class VpcAttachmentSubnet(ExoscaleModel):   # defined in vpc.py
+    id: Optional[str]
+    name: Optional[str]                     # response only
+    ipv4: Optional[str]                     # instance create: pins the address
+    ipv6: Optional[str]                     # response only ([BETA] on request)
+
+
+class VpcAttachment(ExoscaleModel):
+    id: Optional[str]                       # the VPC
+    name: Optional[str]                     # response only
+    subnets: Optional[List[VpcAttachmentSubnet]]
+
+
 class Instance(ExoscaleModel):
     id: Optional[str]
     name: Optional[str]
@@ -41,6 +54,8 @@ class Instance(ExoscaleModel):
     disk_encrypted: Optional[bool]
     secureboot_enabled: Optional[bool]
     tpm_enabled: Optional[bool]
+    vpc: Optional[VpcAttachment]                # VPC placement; set at create
+    ip_forwarding: Optional[bool]               # may route for others in its VPC
 ```
 
 ## CLI

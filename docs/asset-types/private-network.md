@@ -4,6 +4,11 @@ An L2/L3 private network attached to a zone. Two flavours: **unmanaged**
 (simple shared L2, no IP allocation) or **managed** (DHCP with API-allocated
 IPs from `start-ip`/`end-ip`).
 
+> **Being retired.** Exoscale decommissions private networks on 2027-05-03,
+> and new ones can no longer be created. Use a [VPC](vpc.md) for new work.
+> Instances, instance pools and SKS nodepools take a `vpc` block at create
+> (see [instance](instance.md)), and NLB services can select backends by label.
+
 ## Model
 
 ```python
