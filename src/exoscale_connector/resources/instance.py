@@ -13,6 +13,7 @@ from ..models import ExoscaleModel, Operation, Reference
 from ._base import ResourceClient
 from ._reset_field import ResetFieldMixin
 from ._reverse_dns import ReverseDNSMixin
+from .vpc import VpcAttachment
 
 
 class SshKeyReference(ExoscaleModel):
@@ -65,6 +66,11 @@ class Instance(ExoscaleModel):
     disk_encrypted: bool | None = None
     secureboot_enabled: bool | None = None
     tpm_enabled: bool | None = None
+    # VPC placement, the replacement for private networks. Set on create; the
+    # response also names the VPC and lists the leased address per subnet.
+    vpc: VpcAttachment | None = None
+    # Lets the instance route traffic for others inside its VPC.
+    ip_forwarding: bool | None = None
 
 
 class InstanceClient(ResetFieldMixin, ReverseDNSMixin, ResourceClient[Instance]):

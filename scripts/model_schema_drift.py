@@ -68,6 +68,11 @@ EXEMPT_MODELS: dict[str, str] = {
     ),
     "InstancePrivateNetwork": "inline item schema of instance.private-networks; no named component",
     "VpcSubnetInstance": "inline item schema of subnet.instances; no named component",
+    "VpcAttachment": (
+        "inline schema of instance.vpc; a superset of vpc-ref, which pools and "
+        "nodepools use (it adds the VPC name)"
+    ),
+    "VpcAttachmentSubnet": "inline item schema of instance.vpc.subnets; no named component",
     "DBaaSLogEntry": "inline item schema of dbaas-service-logs.logs; no named component",
     "DBaaSTaskResultCode": "inline item schema of dbaas-task.result-codes; no named component",
     "DBaaSMigrationDetail": "inline item of dbaas-migration-status.details; no named component",

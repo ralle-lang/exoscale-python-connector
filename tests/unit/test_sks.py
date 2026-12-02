@@ -18,6 +18,7 @@ from exoscale_connector.resources.sks import (  # noqa: E402
     SksNodepool,
     SksNodepoolTaint,
 )
+from exoscale_connector.resources.vpc import VpcAttachment, VpcAttachmentSubnet  # noqa: E402
 
 # ------------------------------------------------------------------ #
 # Cluster tests
@@ -426,3 +427,34 @@ def test_nodepool_addons_are_typed() -> None:
     np = SksNodepool.model_validate({"id": "np-1", "addons": ["storage-lvm"]})
     assert np.addons == ["storage-lvm"]
     assert np.to_api_payload()["addons"] == ["storage-lvm"]
+
+
+@responses.activate
+def test_create_nodepool_in_vpc_sends_typed_attachment(client, base_url) -> None:
+    responses.add(
+        responses.POST,
+        f"{base_url}/sks-cluster/cl1/nodepool",
+        json={"id": "op9", "state": "success", "reference": {"id": "np-vpc"}},
+        status=200,
+    )
+    SksClusterClient(client).create_nodepool(
+        "cl1",
+        SksNodepool(
+            name="workers",
+            size=2,
+            vpc=VpcAttachment(id="vpc-1", subnets=[VpcAttachmentSubnet(id="sn-1")]),
+            ip_forwarding=True,
+        ),
+    )
+    sent = json.loads(responses.calls[0].request.body)
+    assert sent["vpc"] == {"id": "vpc-1", "subnets": [{"id": "sn-1"}]}
+    assert sent["ip-forwarding"] is True
+
+
+def test_nodepool_parses_vpc() -> None:
+    np = SksNodepool.model_validate(
+        {"id": "np1", "vpc": {"id": "vpc-1", "subnets": [{"id": "sn-1"}]}, "ip-forwarding": False}
+    )
+    assert np.vpc is not None and np.vpc.subnets is not None
+    assert np.vpc.subnets[0].id == "sn-1"
+    assert np.ip_forwarding is False

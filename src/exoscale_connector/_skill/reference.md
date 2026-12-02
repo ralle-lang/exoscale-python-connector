@@ -776,6 +776,8 @@ An Exoscale compute instance.
 | `disk_encrypted` | `disk-encrypted` | bool \| None |
 | `secureboot_enabled` | `secureboot-enabled` | bool \| None |
 | `tpm_enabled` | `tpm-enabled` | bool \| None |
+| `vpc` | `vpc` | VpcAttachment \| None |
+| `ip_forwarding` | `ip-forwarding` | bool \| None |
 
 #### model `InstancePrivateNetwork`
 
@@ -868,6 +870,8 @@ An Exoscale instance pool (autoscaling group of identical instances).
 | `ssh_keys` | `ssh-keys` | list[SshKeyReference] \| None |
 | `user_data` | `user-data` | str \| None |
 | `min_available` | `min-available` | int \| None |
+| `vpc` | `vpc` | VpcAttachment \| None |
+| `ip_forwarding` | `ip-forwarding` | bool \| None |
 
 #### client `InstancePoolClient`
 
@@ -1030,6 +1034,7 @@ A listener/backend service belonging to a Load Balancer.
 | `target_port` | `target-port` | int \| None |
 | `strategy` | `strategy` | str \| None |
 | `instance_pool` | `instance-pool` | Reference \| None |
+| `label_selector` | `label-selector` | LoadBalancerServiceLabelSelector \| None |
 | `healthcheck` | `healthcheck` | LoadBalancerServiceHealthcheck \| None |
 | `healthcheck_status` | `healthcheck-status` | list[LoadBalancerServerStatus] \| None |
 | `state` | `state` | str \| None |
@@ -1047,6 +1052,14 @@ How the load balancer probes a service's backends.
 | `timeout` | `timeout` | int \| None |
 | `retries` | `retries` | int \| None |
 | `tls_sni` | `tls-sni` | str \| None |
+
+#### model `LoadBalancerServiceLabelSelector`
+
+Backends by label: every instance carrying all of ``labels`` is a target.
+
+| Python attribute | JSON key | Type |
+|---|---|---|
+| `labels` | `labels` | dict[str, str] \| None |
 
 #### client `LoadBalancerClient`
 
@@ -1328,6 +1341,8 @@ A pool of worker nodes within an SKS cluster.
 | `deploy_target` | `deploy-target` | Reference \| None |
 | `kubelet_image_gc` | `kubelet-image-gc` | SksKubeletImageGc \| None |
 | `addons` | `addons` | list[str] \| None |
+| `vpc` | `vpc` | VpcAttachment \| None |
+| `ip_forwarding` | `ip-forwarding` | bool \| None |
 
 #### model `SksNodepoolTaint`
 
@@ -1526,6 +1541,27 @@ An Exoscale VPC (private network fabric).
 | `labels` | `labels` | dict[str, str] \| None |
 | `created_at` | `created-at` | str \| None |
 | `default` | `default` | bool \| None |
+
+#### model `VpcAttachment`
+
+The ``vpc`` block of an instance, instance pool or SKS nodepool.
+
+| Python attribute | JSON key | Type |
+|---|---|---|
+| `id` | `id` | str \| None |
+| `name` | `name` | str \| None |
+| `subnets` | `subnets` | list[VpcAttachmentSubnet] \| None |
+
+#### model `VpcAttachmentSubnet`
+
+A subnet a compute resource is attached to, as listed under its ``vpc``.
+
+| Python attribute | JSON key | Type |
+|---|---|---|
+| `id` | `id` | str \| None |
+| `name` | `name` | str \| None |
+| `ipv4` | `ipv4` | str \| None |
+| `ipv6` | `ipv6` | str \| None |
 
 #### model `VpcRoute`
 
@@ -3151,6 +3187,8 @@ class InstancePool(ExoscaleModel):
     ssh_keys: Optional[List[SshKeyReference]]   # every key; ssh_key is the shorthand
     user_data: Optional[str]                    # cloud-init for new members, base64
     min_available: Optional[int]                # floor kept during rolling operations
+    vpc: Optional[VpcAttachment]                # see instance.md; create/update, reset_field("vpc")
+    ip_forwarding: Optional[bool]
 ```
 
 #### CLI
@@ -3312,6 +3350,19 @@ class InstancePrivateNetwork(ExoscaleModel):
     mac_address: Optional[str]
 
 
+class VpcAttachmentSubnet(ExoscaleModel):   # defined in vpc.py
+    id: Optional[str]
+    name: Optional[str]                     # response only
+    ipv4: Optional[str]                     # instance create: pins the address
+    ipv6: Optional[str]                     # response only ([BETA] on request)
+
+
+class VpcAttachment(ExoscaleModel):
+    id: Optional[str]                       # the VPC
+    name: Optional[str]                     # response only
+    subnets: Optional[List[VpcAttachmentSubnet]]
+
+
 class Instance(ExoscaleModel):
     id: Optional[str]
     name: Optional[str]
@@ -3338,6 +3389,8 @@ class Instance(ExoscaleModel):
     disk_encrypted: Optional[bool]
     secureboot_enabled: Optional[bool]
     tpm_enabled: Optional[bool]
+    vpc: Optional[VpcAttachment]                # VPC placement; set at create
+    ip_forwarding: Optional[bool]               # may route for others in its VPC
 ```
 
 #### CLI
@@ -3718,6 +3771,10 @@ class LoadBalancerServerStatus(ExoscaleModel):
     status: Optional[str]                    # "success" | "failure"
 
 
+class LoadBalancerServiceLabelSelector(ExoscaleModel):
+    labels: Optional[Dict[str, str]]         # instances carrying all of these are backends
+
+
 class LoadBalancerService(ExoscaleModel):
     id: Optional[str]
     name: Optional[str]
@@ -3726,7 +3783,8 @@ class LoadBalancerService(ExoscaleModel):
     port: Optional[int]                      # public-facing port
     target_port: Optional[int]               # port on the backing instances
     strategy: Optional[str]                  # "round-robin" | "source-hash"
-    instance_pool: Optional[Reference]       # the backend pool
+    instance_pool: Optional[Reference]       # the backend pool, or ...
+    label_selector: Optional[LoadBalancerServiceLabelSelector]   # ... backends by label
     healthcheck: Optional[LoadBalancerServiceHealthcheck]
     healthcheck_status: Optional[List[LoadBalancerServerStatus]]   # read-only
     state: Optional[str]
@@ -3800,8 +3858,11 @@ lbs.delete(lb.id)
   confusing error (the server tries to default missing required fields
   from the request line itself — yielding `"HTTP/1.1"` as the value at
   `protocol`). Always resend the full service spec on update.
-- **Service needs a backing `instance-pool`** with `{"id": ...}`. Pointing
-  at individual instances isn't supported.
+- **Backends: an `instance-pool` or a `label-selector`.** Pass
+  `{"instance-pool": {"id": ...}}`, or, since 2026-11,
+  `{"label-selector": {"labels": {"role": "web"}}}` to target every instance
+  carrying those labels, which also covers standalone VPC instances. Only the
+  instance-pool form is live-verified so far.
 - **Service path is `/service` (singular)**, e.g.
   `POST /load-balancer/<id>/service`. Confirmed against the live API; it's not
   always reflected in the OpenAPI index.
@@ -4032,6 +4093,11 @@ like a secret; never log it.
 An L2/L3 private network attached to a zone. Two flavours: **unmanaged**
 (simple shared L2, no IP allocation) or **managed** (DHCP with API-allocated
 IPs from `start-ip`/`end-ip`).
+
+> **Being retired.** Exoscale decommissions private networks on 2027-05-03,
+> and new ones can no longer be created. Use a [VPC](vpc.md) for new work.
+> Instances, instance pools and SKS nodepools take a `vpc` block at create
+> (see [instance](instance.md)), and NLB services can select backends by label.
 
 #### Model
 
@@ -4337,6 +4403,8 @@ class SksNodepool(ExoscaleModel):
     deploy_target: Optional[Reference]           # dedicated / edge placement
     kubelet_image_gc: Optional[SksKubeletImageGc]  # high_threshold, low_threshold, min_age
     addons: Optional[List[str]]                  # nodepool addons, e.g. ["storage-lvm"]
+    vpc: Optional[VpcAttachment]                 # see instance.md; at least one subnet
+    ip_forwarding: Optional[bool]                # applies to nodes created afterwards
 
 
 class SksCluster(ExoscaleModel):
@@ -5012,6 +5080,11 @@ vpc.delete(vpc_id)
   Create also requires `name` and `address-space` (`private`); set the CIDR with
   `ipv4-block`. The block cannot be changed afterwards: the spec dropped
   `ipv4-block` from subnet update in 2026-11.
+- **Compute can join a VPC at create.** Instances, instance pools and SKS
+  nodepools take `vpc={"id": vpc_id, "subnets": [{"id": subnet_id}]}`
+  (`VpcAttachment`); on an instance, a subnet entry's `ipv4` pins the address.
+  This is the migration path off [private networks](private-network.md). The
+  create-time form is not live-verified yet; `attach_subnet` is.
 - **Instance membership lives on the subnet.** Join with
   `attach_subnet(vpc_id, subnet_id, instance_id)` (wraps
   `PUT vpc/{vpc}/subnet/{subnet}/attach` with `{"instance": {"id": ...}}`), not

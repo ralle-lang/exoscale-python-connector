@@ -21,6 +21,10 @@ class LoadBalancerServerStatus(ExoscaleModel):
     status: Optional[str]                    # "success" | "failure"
 
 
+class LoadBalancerServiceLabelSelector(ExoscaleModel):
+    labels: Optional[Dict[str, str]]         # instances carrying all of these are backends
+
+
 class LoadBalancerService(ExoscaleModel):
     id: Optional[str]
     name: Optional[str]
@@ -29,7 +33,8 @@ class LoadBalancerService(ExoscaleModel):
     port: Optional[int]                      # public-facing port
     target_port: Optional[int]               # port on the backing instances
     strategy: Optional[str]                  # "round-robin" | "source-hash"
-    instance_pool: Optional[Reference]       # the backend pool
+    instance_pool: Optional[Reference]       # the backend pool, or ...
+    label_selector: Optional[LoadBalancerServiceLabelSelector]   # ... backends by label
     healthcheck: Optional[LoadBalancerServiceHealthcheck]
     healthcheck_status: Optional[List[LoadBalancerServerStatus]]   # read-only
     state: Optional[str]
@@ -103,8 +108,11 @@ lbs.delete(lb.id)
   confusing error (the server tries to default missing required fields
   from the request line itself — yielding `"HTTP/1.1"` as the value at
   `protocol`). Always resend the full service spec on update.
-- **Service needs a backing `instance-pool`** with `{"id": ...}`. Pointing
-  at individual instances isn't supported.
+- **Backends: an `instance-pool` or a `label-selector`.** Pass
+  `{"instance-pool": {"id": ...}}`, or, since 2026-11,
+  `{"label-selector": {"labels": {"role": "web"}}}` to target every instance
+  carrying those labels, which also covers standalone VPC instances. Only the
+  instance-pool form is live-verified so far.
 - **Service path is `/service` (singular)**, e.g.
   `POST /load-balancer/<id>/service`. Confirmed against the live API; it's not
   always reflected in the OpenAPI index.

@@ -39,6 +39,8 @@ class SksNodepool(ExoscaleModel):
     deploy_target: Optional[Reference]           # dedicated / edge placement
     kubelet_image_gc: Optional[SksKubeletImageGc]  # high_threshold, low_threshold, min_age
     addons: Optional[List[str]]                  # nodepool addons, e.g. ["storage-lvm"]
+    vpc: Optional[VpcAttachment]                 # see instance.md; at least one subnet
+    ip_forwarding: Optional[bool]                # applies to nodes created afterwards
 
 
 class SksCluster(ExoscaleModel):
