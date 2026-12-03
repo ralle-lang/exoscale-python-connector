@@ -55,7 +55,7 @@ jobs:
 
       - name: Generate spec changelog
         if: steps.spec.outputs.changed == 'true'
-        uses: oasdiff/oasdiff-action/changelog@9e56cf8b3aff7edb326d5767d3d23f96127e20c3 # v0.1.21
+        uses: oasdiff/oasdiff-action/changelog@533dbf3adf9462a3f4fe58bd61231c977d837342 # v0.2.3
         with:
           base: .github/upstream/openapi-v2.json
           revision: .drift/spec.json
